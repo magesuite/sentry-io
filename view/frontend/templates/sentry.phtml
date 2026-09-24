@@ -1,25 +1,26 @@
 <?php
+/**
+ * @var \Magento\Framework\View\Element\Template $block
+ * @var \Magento\Framework\Escaper $escaper
+ * @var \Magento\Framework\View\Helper\SecureHtmlRenderer $secureRenderer
+ * @var \MageSuite\SentryIo\ViewModel\Sentry $viewModel
+ */
 
 $viewModel = $block->getViewModel();
 $sentryDSN = $viewModel->getDataSourceName();
-$customConfiguration = $viewModel->getCustomConfiguration() ?? '{}';
 
+if (!$sentryDSN) {
+    return;
+}
+
+$dataSourceName = $escaper->escapeHtml($sentryDSN);
+$release = $escaper->escapeHtml($viewModel->getMagentoVersion());
+$customConfiguration = $escaper->escapeHtml($viewModel->getCustomConfiguration() ?? '{}');
 ?>
-
-<?php if ($sentryDSN) : ?>
 <script src="<?= $escaper->escapeUrl($block->getViewFileUrl("MageSuite_SentryIo::sentry/bundle.tracing.min.js"))?>" data-defer-ignore="true"></script>
-<script data-defer-ignore="true">
-    <?php
-    /**
-     * Set tracesSampleRate to 1.0 to capture 100%
-     * of transactions for performance monitoring.
-     * We recommend adjusting this value in production
-     *
-     * Ignore list based off: https://gist.github.com/1878283
-     */
-    ?>
+<?php $scriptString = <<<script
     const defaultConfig = {
-        dsn: "<?= $escaper->escapeHtml($sentryDSN); ?>",
+        dsn: "{$dataSourceName}",
         tracesSampleRate: 1.0,
         sampleRate: 1.0,
         ignoreErrors: [
@@ -51,14 +52,15 @@ $customConfiguration = $viewModel->getCustomConfiguration() ?? '{}';
             /webappstoolbarba\.texthelp\.com\//i,
             /metrics\.itunes\.apple\.com\.edgesuite\.net\//i
         ],
-        release: "<?= $escaper->escapeHtml($viewModel->getMagentoVersion()) ?>",
+        release: "{$release}",
     }
 
     const options = {
         ...defaultConfig,
-        ...<?= $escaper->escapeHtml($customConfiguration); ?>
+        ...{$customConfiguration}
     }
 
     Sentry.init(options);
-</script>
-<?php endif; ?>
+script;
+?>
+<?= /* @noEscape */ $secureRenderer->renderTag('script', ['data-defer-ignore' => 'true'], $scriptString, false); ?>
